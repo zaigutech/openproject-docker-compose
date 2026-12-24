@@ -1,6 +1,6 @@
 # fork 的部署流程
 
-OpenProject 接入公用基础设施：数据库用 [middleware](../../../middleware/README.md) 的 PostgreSQL，生产环境的
+OpenProject 接入公用基础设施：数据库用 [backing-services](../../../backing-services/README.md) 的 PostgreSQL，生产环境的
 HTTPS 和域名由 [caddy](../../../caddy/Caddyfile) 处理（`op.zaigu.com`）。
 
 | 文件 | 作用 |
@@ -16,7 +16,7 @@ HTTPS 和域名由 [caddy](../../../caddy/Caddyfile) 处理（`op.zaigu.com`）�
 ## 对上游 docker-compose.yml 的改动
 
 - 删除自带的 `db` 和 `proxy`，所有服务接入 `zaigu_network`。生产环境由公用 Caddy 分别转发主应用和 `/hocuspocus`。
-- 数据库密码读取 `middleware/secrets/openproject_password`，由 entrypoint 拼成 `DATABASE_URL`，不用写进 `.env`。
+- 数据库密码读取 `backing-services/secrets/openproject_password`，由 entrypoint 拼成 `DATABASE_URL`，不用写进 `.env`。
 - 服务名加 `openproject-` 前缀，`web` 这样的名字会和其他项目在共享网络上冲突。`hocuspocus` 和 `autoheal` 保持原名：上游经常
   升级紧挨着 `hocuspocus` 服务名的 `image` 行，改名每次合并都会冲突。
 - `web`、`worker`、`cron` 等 `seeder` 成功退出后才启动，否则它们会和 seeder 抢着建表，导致首次初始化失败。
@@ -27,7 +27,7 @@ HTTPS 和域名由 [caddy](../../../caddy/Caddyfile) 处理（`op.zaigu.com`）�
 
 开发环境的配置都在 `docker-compose.override.yml`：HTTP，主应用绑定 `127.0.0.1:8090`（EOS 占用了 8080），协作服务绑定 `127.0.0.1:1234`。
 
-先启动 middleware，它会创建 `zaigu_network` 和数据库。按 middleware 的 README 生成 `secrets/` 时已包含
+先启动 backing-services，它会创建 `zaigu_network` 和数据库。按 backing-services 的 README 生成 `secrets/` 时已包含
 `openproject_password`，`scripts/init-openproject.sh` 会在 `/mnt/db` 为空时创建用户 `openproject` 和数据库 `openproject_db`。
 
 然后准备 `.env`。OpenProject 会拒绝默认的 `SECRET_KEY_BASE`，没有配置就无法启动：
@@ -51,7 +51,7 @@ docker compose up -d
 
 等 `openproject-seeder` 完成数据库迁移后，访问 http://localhost:8090 ，用 `admin` / `admin` 登录。
 
-如果 `/mnt/db` 已经初始化过，脚本不会再执行。这时在 middleware 目录下手动建库（`:'pw'` 由 psql 负责转义）：
+如果 `/mnt/db` 已经初始化过，脚本不会再执行。这时在 backing-services 目录下手动建库（`:'pw'` 由 psql 负责转义）：
 
 ```bash
 docker compose exec -T db psql -U postgres -v pw="$(cat secrets/openproject_password)" <<'SQL'
@@ -62,7 +62,7 @@ SQL
 
 ## 生产环境
 
-1. 启动 middleware 和 caddy，给 `op.zaigu.com` 加 DNS 解析。
+1. 启动 backing-services 和 caddy，给 `op.zaigu.com` 加 DNS 解析。
 2. 在服务器上准备 `.env`：
 
    ```text
@@ -90,7 +90,7 @@ SQL
 
 ## 备份
 
-上游的 `docker-compose.control.yml` 依赖已删除的 `db`，不能再用。数据库在 middleware 目录下导出，附件单独打包：
+上游的 `docker-compose.control.yml` 依赖已删除的 `db`，不能再用。数据库在 backing-services 目录下导出，附件单独打包：
 
 ```bash
 docker compose exec -T db pg_dump -U postgres openproject_db > openproject_db.sql

@@ -1,5 +1,5 @@
 # 这里只放开发和生产共用的配置。开发见 docker-compose.override.yml，生产见 docker-compose.prod.yml。
-# 需要先启动 ../middleware，它提供 zaigu_network、db 和数据库密码。
+# 需要先启动 ../backing-services，它提供 zaigu_network、db 和数据库密码。
 #
 # Compose 把服务名注册成共享网络上的别名，所以服务名带 openproject- 前缀：web 会和 Plane 的 web 冲突。
 # hocuspocus 不加前缀：上游经常升级紧挨着服务名的 image 行，改名每次合并都会冲突，这个名字目前也没有冲突。
@@ -10,7 +10,7 @@ networks:
 
 secrets:
   openproject_password:
-    file: ../middleware/secrets/openproject_password
+    file: ../backing-services/secrets/openproject_password
 
 volumes:
   opdata:
