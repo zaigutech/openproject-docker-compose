@@ -27,8 +27,7 @@ HTTPS 和域名由 [caddy](../../../caddy/Caddyfile) 处理（`op.zaigu.com`）�
 
 开发环境的配置都在 `docker-compose.override.yml`：HTTP，主应用绑定 `127.0.0.1:8090`（EOS 占用了 8080），协作服务绑定 `127.0.0.1:1234`。
 
-先启动 backing-services，它会创建 `zaigu_network` 和数据库。按 backing-services 的 README 生成 `secrets/` 时已包含
-`openproject_password`，`scripts/init-openproject.sh` 会在 `/mnt/db` 为空时创建用户 `openproject` 和数据库 `openproject_db`。
+先启动 backing-services 并准备好它的 `secrets/`，见它的 [README](../../../backing-services/README.md)。
 
 然后准备 `.env`。OpenProject 会拒绝默认的 `SECRET_KEY_BASE`，没有配置就无法启动：
 
@@ -43,7 +42,13 @@ OPDATA="/mnt/data/openproject/assets"
 ```
 
 `.env.example` 里的 `OPENPROJECT_HTTPS`、`OPENPROJECT_HOST__NAME`、`PORT` 和 `COLLABORATIVE_SERVER_URL` 在开发环境由 override 覆盖或不再使用。
-`OPDATA` 目录的属主要是 UID 1000，见下面生产环境第 3 步。
+`OPDATA` 目录的属主要是 UID 1000（生产由 deploy-compose 准备）：
+
+```bash
+sudo mkdir -p /mnt/data/openproject/assets && sudo chown -R 1000:1000 /mnt/data/openproject/assets
+```
+
+启动：
 
 ```bash
 docker compose up -d
@@ -51,7 +56,7 @@ docker compose up -d
 
 等 `openproject-seeder` 完成数据库迁移后，访问 http://localhost:8090 ，用 `admin` / `admin` 登录。
 
-如果 `/mnt/db` 已经初始化过，脚本不会再执行。这时在 backing-services 目录下手动建库（`:'pw'` 由 psql 负责转义）：
+backing-services 只在 `/mnt/db` 为空时建库。如果它已经初始化过，在 backing-services 目录下手动建库（`:'pw'` 由 psql 负责转义）：
 
 ```bash
 docker compose exec -T db psql -U postgres -v pw="$(cat secrets/openproject_password)" <<'SQL'
@@ -62,31 +67,10 @@ SQL
 
 ## 生产环境
 
-1. 启动 backing-services 和 caddy，给 `op.zaigu.com` 加 DNS 解析。
-2. 在服务器上准备 `.env`：
+由 deploy-compose 部署，不在全量部署里，见它的[运维手册](../../../deploy-compose/docs/runbook.md#2-单服务发布)，tag 为 `openproject`。密钥在它的 Vault 里；
+`SECRET_KEY_BASE` 改了以后所有会话和 2FA 记住状态都会失效，不要随意更换。
 
-   ```text
-   SECRET_KEY_BASE=<openssl rand -hex 32>
-   COLLABORATIVE_SERVER_SECRET=<openssl rand -hex 32>
-   OPDATA="/mnt/data/openproject/assets"
-   ```
-
-   `SECRET_KEY_BASE` 改了以后所有会话和 2FA 记住状态都会失效，不要随意更换。
-
-3. 准备附件目录，属主要是 UID 1000：
-
-   ```bash
-   sudo mkdir -p /mnt/data/openproject/assets
-   sudo chown -R 1000:1000 /mnt/data/openproject/assets
-   ```
-
-4. 启动。所有 `docker compose` 命令都要加这两个 `-f`：
-
-   ```bash
-   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --pull always
-   ```
-
-5. 用 `admin` / `admin` 登录，并立即修改密码。
+首次部署前给 `op.zaigu.com` 加 DNS 解析；部署后用 `admin` / `admin` 登录，并立即修改密码。
 
 ## 备份
 
@@ -103,7 +87,7 @@ tar czf openproject-assets.tar.gz -C /mnt/data/openproject/assets .
 ## 升级
 
 ```bash
-git fetch upstream && git merge upstream/stable/17
+git fetch upstream && git merge upstream/stable/18
 ```
 
-备份后，重新执行启动命令。
+备份后重新部署。
