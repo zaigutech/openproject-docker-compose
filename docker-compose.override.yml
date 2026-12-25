@@ -1,0 +1,33 @@
+# 开发环境专用配置（仅本地生效）。
+#
+# 开发：先启动 ../backing-services 并准备好 .env（密钥和 OPDATA 在里面），再 `docker compose up -d`，
+#       会自动合并本文件，访问 http://localhost:8090 。
+# 生产：必须使用 `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d` 显式指定文件，
+#       带 -f 时 Compose 不会自动加载本文件，确保生产不受影响。
+#
+# 上游的 .gitignore 忽略了本文件，首次提交要用 `git add -f docker-compose.override.yml`。
+x-dev-env: &dev-env
+  OPENPROJECT_HTTPS: "false"
+  OPENPROJECT_HOST__NAME: localhost:8090
+  OPENPROJECT_COLLABORATIVE__EDITING__HOCUSPOCUS__URL: ws://localhost:1234/hocuspocus
+
+services:
+  openproject-web:
+    environment: *dev-env
+    ports:
+      - "127.0.0.1:8090:8080"
+
+  openproject-worker:
+    environment: *dev-env
+
+  openproject-cron:
+    environment: *dev-env
+
+  openproject-seeder:
+    environment: *dev-env
+
+  hocuspocus:
+    environment:
+      OPENPROJECT_HTTPS: "false"
+    ports:
+      - "${HOCUSPOCUS_PORT:-127.0.0.1:1234}:1234"

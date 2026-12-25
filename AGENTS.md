@@ -4,7 +4,6 @@ This repo is a fork of the upstream OpenProject Compose setup; keep the diff aga
 
 Stack-wide rules and the Git workflow live in [../AGENTS.md](../AGENTS.md); read it first.
 
-- `docker-compose.yml` holds only configuration shared by development and production (shared infra, service names). Development defaults go in `docker-compose.override.yml`, production values in `docker-compose.prod.yml` (via `-f`), notes in `docs/`.
+- Fork-owned files: `docker-compose.override.yml`, `docker-compose.prod.yml`, `docs/`.
+- Of upstream's files only `docker-compose.yml` is changed; what each Compose file holds and what was changed: [deploy](docs/operations/deploy.md). Avoid edits next to lines upstream bumps often, such as the hocuspocus image.
 - Development and production both read secrets and machine settings from `.env`; never hardcode a dev secret to make a start without `.env` work.
-- Leave other upstream files (`.env.example`, `README.md`) untouched, and avoid edits next to lines upstream bumps often, such as the hocuspocus image.
-- Upstream's `.gitignore` ignores `docker-compose.override.yml`, so it needs `git add -f`.
